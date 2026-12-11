@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Local configuration and secrets
+appsettings.Development.json
+
+# Build output
+TestResults/
