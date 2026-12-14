@@ -1,11 +1,19 @@
+@"
+# Visual Studio
+.vs/
+*.suo
+*.user
+
+# Build files
 bin/
 obj/
-.vs/
-*.user
-*.suo
 
-# Local configuration and secrets
+# Test results
+TestResults/
+
+# Local configuration
 appsettings.Development.json
 
-# Build output
-TestResults/
+# Logs
+*.log
+"@ | Out-File -FilePath .gitignore -Encoding utf8

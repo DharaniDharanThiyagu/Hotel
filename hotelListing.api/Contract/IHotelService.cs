@@ -1,27 +1,27 @@
 ﻿using hotelListing.api.Data.DTO;
-using Microsoft.AspNetCore.Mvc;
+using hotelListing.api.Results;
 
 namespace hotelListing.api.Contract
 {
     public interface IHotelsService
     {
-        Task<ActionResult<List<HotelDto>>> GetHotelsAsync(
+        Task<Result<List<HotelDto>>> GetHotelsAsync(
             CancellationToken cancellationToken);
 
-        Task<ActionResult<HotelDto>> GetHotelByIdAsync(
+        Task<Result<HotelDto>> GetHotelByIdAsync(
             int id,
             CancellationToken cancellationToken);
 
-        Task<ActionResult<HotelDto>> CreateHotelAsync(
+        Task<Result<HotelDto>> CreateHotelAsync(
             AddHotelDto dto,
             CancellationToken cancellationToken);
 
-        Task<ActionResult> UpdateHotelAsync(
+        Task<Result<UpdateHotelDto>> UpdateHotelAsync(
             int id,
             UpdateHotelDto dto,
             CancellationToken cancellationToken);
 
-        Task<ActionResult> DeleteHotelAsync(
+        Task<Result<bool>> DeleteHotelAsync(
             int id,
             CancellationToken cancellationToken);
     }

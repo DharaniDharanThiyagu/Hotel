@@ -1,7 +1,7 @@
 ﻿using hotelListing.api.Contract;
 using hotelListing.api.Data;
 using hotelListing.api.Data.DTO;
-using Microsoft.AspNetCore.Mvc;
+using hotelListing.api.Results;
 using Microsoft.EntityFrameworkCore;
 
 namespace hotelListing.api.Services
@@ -15,8 +15,8 @@ namespace hotelListing.api.Services
             _hotelcontext = hotelcontext;
         }
 
-        // GET: All Hotels
-        public async Task<ActionResult<List<HotelDto>>> GetHotelsAsync(
+        // GET: api/Hotels
+        public async Task<Result<List<HotelDto>>> GetHotelsAsync(
             CancellationToken cancellationToken)
         {
             var hotels = await _hotelcontext.Hotels
@@ -28,18 +28,24 @@ namespace hotelListing.api.Services
                     Address = h.Address,
                     Rating = h.Rating,
                     CountryId = h.CountryId,
-                    CountryName = h.Country!.Name
+                    CountryName = h.Country.Name
                 })
                 .ToListAsync(cancellationToken);
 
-            return new OkObjectResult(hotels);
+            return Result<List<HotelDto>>.Success(hotels);
         }
 
-        // GET: Hotel By ID
-        public async Task<ActionResult<HotelDto>> GetHotelByIdAsync(
+        // GET: api/Hotels/{id}
+        public async Task<Result<HotelDto>> GetHotelByIdAsync(
             int id,
             CancellationToken cancellationToken)
         {
+            if (id <= 0)
+            {
+                return Result<HotelDto>.BadRequest(
+                    HotelErrors.InvalidHotelId);
+            }
+
             var hotel = await _hotelcontext.Hotels
                 .AsNoTracking()
                 .Where(h => h.Id == id)
@@ -50,27 +56,43 @@ namespace hotelListing.api.Services
                     Address = h.Address,
                     Rating = h.Rating,
                     CountryId = h.CountryId,
-                    CountryName = h.Country!.Name
+                    CountryName = h.Country.Name
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (hotel == null)
-                return new NotFoundResult();
+            {
+                return Result<HotelDto>.NotFound(
+                    HotelErrors.HotelNotFound);
+            }
 
-            return new OkObjectResult(hotel);
+            return Result<HotelDto>.Success(hotel);
         }
 
-        // POST: Create Hotel
-        public async Task<ActionResult<HotelDto>> CreateHotelAsync(
+        // POST: api/Hotels
+        public async Task<Result<HotelDto>> CreateHotelAsync(
             AddHotelDto dto,
             CancellationToken cancellationToken)
         {
-            var countryExists = await _hotelcontext.Countries
-                .AnyAsync(c => c.CountryId == dto.CountryId,
+            if (dto == null ||
+                string.IsNullOrWhiteSpace(dto.Name) ||
+                string.IsNullOrWhiteSpace(dto.Address))
+            {
+                return Result<HotelDto>.BadRequest(
+                    HotelErrors.InvalidHotelData);
+            }
+
+            var country = await _hotelcontext.Countries
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    c => c.CountryId == dto.CountryId,
                     cancellationToken);
 
-            if (!countryExists)
-                return new BadRequestObjectResult("Invalid CountryId");
+            if (country == null)
+            {
+                return Result<HotelDto>.BadRequest(
+                    HotelErrors.InvalidCountryId);
+            }
 
             var hotel = new Hotel
             {
@@ -80,14 +102,12 @@ namespace hotelListing.api.Services
                 CountryId = dto.CountryId
             };
 
-            _hotelcontext.Hotels.Add(hotel);
+            await _hotelcontext.Hotels.AddAsync(
+                hotel,
+                cancellationToken);
 
-            await _hotelcontext.SaveChangesAsync(cancellationToken);
-
-            var countryName = await _hotelcontext.Countries
-                .Where(c => c.CountryId == hotel.CountryId)
-                .Select(c => c.Name)
-                .FirstAsync(cancellationToken);
+            await _hotelcontext.SaveChangesAsync(
+                cancellationToken);
 
             var response = new HotelDto
             {
@@ -96,67 +116,101 @@ namespace hotelListing.api.Services
                 Address = hotel.Address,
                 Rating = hotel.Rating,
                 CountryId = hotel.CountryId,
-                CountryName = countryName
+                CountryName = country.Name
             };
 
-            return new CreatedAtActionResult(
-                "GetHotelById",
-                "Hotels",
-                new { id = hotel.Id },
-                response
-            );
+            return Result<HotelDto>.Success(response);
         }
 
-        // PUT: Update Hotel
-        public async Task<ActionResult> UpdateHotelAsync(
+        // PUT: api/Hotels/{id}
+        public async Task<Result<UpdateHotelDto>> UpdateHotelAsync(
             int id,
             UpdateHotelDto dto,
             CancellationToken cancellationToken)
         {
+            if (id <= 0)
+            {
+                return Result<UpdateHotelDto>.BadRequest(
+                    HotelErrors.InvalidHotelId);
+            }
+
+            if (dto == null ||
+                string.IsNullOrWhiteSpace(dto.Name) ||
+                string.IsNullOrWhiteSpace(dto.Address))
+            {
+                return Result<UpdateHotelDto>.BadRequest(
+                    HotelErrors.InvalidHotelData);
+            }
+
             var existingHotel = await _hotelcontext.Hotels
-                .FirstOrDefaultAsync(h => h.Id == id, cancellationToken);
+                .FirstOrDefaultAsync(
+                    h => h.Id == id,
+                    cancellationToken);
 
             if (existingHotel == null)
-                return new NotFoundResult();
+            {
+                return Result<UpdateHotelDto>.NotFound(
+                    HotelErrors.HotelNotFound);
+            }
 
             var countryExists = await _hotelcontext.Countries
-                .AnyAsync(c => c.CountryId == dto.CountryId,
+                .AnyAsync(
+                    c => c.CountryId == dto.CountryId,
                     cancellationToken);
 
             if (!countryExists)
-                return new BadRequestObjectResult("Invalid CountryId");
+            {
+                return Result<UpdateHotelDto>.BadRequest(
+                    HotelErrors.InvalidCountryId);
+            }
 
             existingHotel.Name = dto.Name;
             existingHotel.Address = dto.Address;
             existingHotel.Rating = dto.Rating;
             existingHotel.CountryId = dto.CountryId;
 
-            await _hotelcontext.SaveChangesAsync(cancellationToken);
+            await _hotelcontext.SaveChangesAsync(
+                cancellationToken);
 
-            return new NoContentResult();
+            var updatedHotel = new UpdateHotelDto
+            {
+                Name = existingHotel.Name,
+                Address = existingHotel.Address,
+                Rating = existingHotel.Rating,
+                CountryId = existingHotel.CountryId
+            };
+
+            return Result<UpdateHotelDto>.Success(updatedHotel);
         }
 
-        // DELETE: Delete Hotel
-        public async Task<ActionResult> DeleteHotelAsync(
+        // DELETE: api/Hotels/{id}
+        public async Task<Result<bool>> DeleteHotelAsync(
             int id,
             CancellationToken cancellationToken)
         {
+            if (id <= 0)
+            {
+                return Result<bool>.BadRequest(
+                    HotelErrors.InvalidHotelId);
+            }
+
             var existingHotel = await _hotelcontext.Hotels
-                .FirstOrDefaultAsync(h => h.Id == id, cancellationToken);
+                .FirstOrDefaultAsync(
+                    h => h.Id == id,
+                    cancellationToken);
 
             if (existingHotel == null)
-                return new NotFoundResult();
+            {
+                return Result<bool>.NotFound(
+                    HotelErrors.HotelNotFound);
+            }
 
             _hotelcontext.Hotels.Remove(existingHotel);
 
-            await _hotelcontext.SaveChangesAsync(cancellationToken);
+            await _hotelcontext.SaveChangesAsync(
+                cancellationToken);
 
-            return new NoContentResult();
-        }
-
-        internal async Task GetHotelByIdAsync(AddHotelDto dto, CancellationToken cancellationToken)
-        {
-            throw new NotImplementedException();
+            return Result<bool>.Success(true);
         }
     }
 }
