@@ -1,19 +1,20 @@
-@"
+
 # Visual Studio
 .vs/
 *.suo
 *.user
+*.userosscache
+*.sln.docstates
 
-# Build files
-bin/
-obj/
+# Build output
+[Bb]in/
+[Oo]bj/
 
-# Test results
-TestResults/
-
-# Local configuration
-appsettings.Development.json
+# User-specific files
+*.rsuser
 
 # Logs
 *.log
-"@ | Out-File -FilePath .gitignore -Encoding utf8
+
+# NuGet
+*.nupkg
